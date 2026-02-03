@@ -54,7 +54,9 @@ RANK_DB = {
 # ==========================================
 # 🤖 Discord Logic
 # ==========================================
-client = discord.Client()
+intents = discord.Intents.default()
+intents.members = True  # لتتمكن من قراءة قائمة الأعضاء في الرومات
+client = discord.Client(intents=intents)
 bot_ready = False
 
 @client.event
@@ -140,6 +142,12 @@ def search():
 @app.route('/status')
 def status():
     return jsonify({"bot_ready": bot_ready})
+
+# 👇👇👇 ضعه هنا بالضبط (انسخ هذا الجزء) 👇👇👇
+@app.route('/')
+def home():
+    return open("index.html", "r", encoding="utf-8").read()
+# 👆👆👆 ----------------------------- 👆👆👆
 
 def run_flask():
     # جعلناه 0.0.0.0 ليعمل على السيرفرات السحابية
