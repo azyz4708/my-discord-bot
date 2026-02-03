@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام العمليات الميدانية</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg: #121212; --panel: #1e1e1e; --accent: #d4af37; --text: #e0e0e0; }
+        body { font-family: 'Cairo', sans-serif; background: var(--bg); color: var(--text); margin: 0; display: flex; height: 100vh; overflow: hidden; }
+        .controls { width: 500px; background: var(--panel); padding: 20px; overflow-y: auto; border-left: 2px solid #000; display: flex; flex-direction: column; gap: 12px; z-index: 10; box-shadow: -5px 0 15px rgba(0,0,0,0.5); }
+        .input-group { display: flex; flex-direction: column; gap: 5px; }
+        input, select { background: #2c2c2c; border: 1px solid #444; color: #fff; padding: 10px; border-radius: 4px; font-family: 'Cairo'; font-size: 0.95rem; outline: none; }
+        input:focus, select:focus { border-color: var(--accent); }
+        .btn { background: var(--accent); color: #000; border: none; padding: 12px; font-weight: bold; border-radius: 4px; cursor: pointer; margin-top: 5px; transition: 0.2s; }
+        .btn:hover { background-color: #f1c40f; transform: scale(1.01); }
+        .btn-discord { background: #5865F2; color: white; }
+        .btn-discord:hover { background-color: #4752c4; }
+        .participants-list { background: #252525; border: 1px solid #444; border-radius: 4px; min-height: 50px; padding: 5px; max-height: 200px; overflow-y: auto; }
+        .p-item { padding: 8px; border-bottom: 1px solid #333; display: flex; justify-content: space-between; font-size: 0.9rem; align-items: center; }
+        .p-rank { color: var(--accent); font-weight: bold; margin-left: 5px; font-size: 0.8rem; }
+        .search-res { background: #333; padding: 10px; margin-top: 2px; cursor: pointer; border-left: 3px solid var(--accent); transition: 0.2s; }
+        .search-res:hover { background: #444; padding-right: 15px; }
+        .preview-area { flex: 1; background: #000; display: flex; justify-content: center; align-items: center; padding: 20px; }
+        canvas { max-height: 95vh; max-width: 100%; box-shadow: 0 0 30px #000; border: 1px solid #333; }
+        .hidden { display: none; }
+        .file-upload { background: #2a2a2a; border: 2px dashed #666; padding: 20px; text-align: center; cursor: pointer; border-radius: 8px; transition: 0.3s; margin-top: 5px; }
+        .file-upload:hover { border-color: var(--accent); }
+    </style>
+</head>
+<body>
+
+<div class="controls">
+    <h2 style="color:var(--accent); text-align:center; border-bottom:2px solid var(--accent); padding-bottom:10px;">العمليات الميدانية</h2>
+    
+    <div id="status" style="text-align:center; font-size:0.8rem; color:orange; margin-bottom:10px;">جاري الاتصال بالبوت...</div>
+
+    <!-- البحث المباشر -->
+    <div class="input-group" style="border:1px solid #444; padding:10px; border-radius:6px; background:#252525;">
+        <label style="color:var(--accent); font-weight:bold;">🔍 إضافة مشارك (Live Search)</label>
+        <div style="display:flex; gap:5px;">
+            <input type="text" id="searchInput" placeholder="اكتب رقم أو جزء من الاسم..." onkeypress="if(event.key==='Enter') searchDiscord()" style="flex:1;">
+            <button onclick="searchDiscord()" style="background:#27ae60; color:white; border:none; padding:5px 15px; cursor:pointer; border-radius:4px;">بحث</button>
+        </div>
+        <div id="searchResults"></div>
+    </div>
+
+    <!-- قائمة المشاركين -->
+    <div class="participants-list" id="pList">
+        <div style="text-align:center; color:#555; font-size:0.8rem; padding:10px;">القائمة فارغة</div>
+    </div>
+    
+    <!-- خيارات الحدث -->
+    <div class="input-group">
+        <label>نوع الحدث</label>
+        <select id="eventType" onchange="updateUI()">
+            <option>بلاغ</option>
+            <option>مساندة</option>
+            <option>توزيع مهام</option>
+            <option>فعالية</option>
+        </select>
+    </div>
+
+    <!-- خيار الموقع -->
+    <div class="input-group" id="locGroup">
+        <label>الموقع</label>
+        <select id="locationSelect" onchange="toggleManualLoc()">
+            <option value="البنك الأول">البنك الأول</option>
+            <option value="البنك الثاني">البنك الثاني</option>
+            <option value="بنك بوليتو">بنك بوليتو</option>
+            <option value="المترو الأول">المترو الأول</option>
+            <option value="المترو الثاني">المترو الثاني</option>
+            <option value="المترو الثالث">المترو الثالث</option>
+            <option value="الخياط">الخياط</option>
+            <option value="مصنع البقر">مصنع البقر</option>
+            <option value="الدسكو">الدسكو</option>
+            <option value="الاستديو">الاستديو</option>
+            <option value="المكتبة">المكتبة</option>
+            <option value="البوب كات">البوب كات</option>
+            <option value="المسرح">المسرح</option>
+            <option value="other">أخرى...</option>
+        </select>
+        <input type="text" id="manualLocation" class="hidden" placeholder="اكتب الموقع يدوياً..." style="margin-top:5px;" oninput="draw()">
+    </div>
+    
+    <div class="input-group hidden" id="supportGroup">
+        <label>الجهة المساندة</label>
+        <input type="text" id="supportEntity" placeholder="مثال: الحرس الملكي" oninput="draw()">
+    </div>
+
+    <div class="input-group">
+        <label>الوصف / ملاحظات</label>
+        <input type="text" id="desc" placeholder="وصف يظهر فوق الصورة..." oninput="draw()">
+    </div>
+
+    <!-- رفع الصورة -->
+    <div class="input-group">
+        <label>صورة الحدث (Ctrl+V)</label>
+        <div class="file-upload" id="pasteArea" onclick="document.getElementById('fileInput').click()">
+            📸 اضغط هنا لرفع صورة أو الصقها (Paste)
+        </div>
+        <input type="file" id="fileInput" accept="image/*" class="hidden" onchange="handleFile(this.files[0])">
+    </div>
+
+    <hr style="border:0; border-top:1px solid #444; width:100%;">
+    
+    <div style="display:flex; gap:10px;">
+        <button class="btn btn-discord" onclick="copyDiscord()" style="flex:1;">📋 نسخ القالب</button>
+        <button class="btn" onclick="downloadImg()" style="flex:1;">💾 حفظ الصورة</button>
+    </div>
+    <div style="text-align:center; color:#555; font-size:0.7rem; margin-top:10px;">Developed by Fla7</div>
+</div>
+
+<div class="preview-area">
+    <canvas id="cvs" width="2400" height="3000"></canvas>
+</div>
+
+<script>
+    const API = "";
+    let members = [];
+    let evidenceImg = new Image();
+    
+    // فحص الاتصال
+    setInterval(() => {
+        fetch(API + "/status").then(r=>r.json()).then(d => {
+            const st = document.getElementById("status");
+            st.innerText = d.bot_ready ? "✅ البوت متصل وجاهز" : "⏳ جاري الاتصال بالبوت...";
+            st.style.color = d.bot_ready ? "#2ecc71" : "orange";
+        }).catch(()=> {
+            const st = document.getElementById("status");
+            st.innerText = "❌ السيرفر (server.py) مغلق";
+            st.style.color = "red";
+        });
+    }, 5000);
+
+    // البحث
+    async function searchDiscord() {
+        const q = document.getElementById("searchInput").value;
+        const resDiv = document.getElementById("searchResults");
+        resDiv.innerHTML = "<div style='color:orange; padding:5px;'>⏳ جاري البحث...</div>";
+        
+        try {
+            const req = await fetch(`${API}/search?q=${q}`);
+            const data = await req.json();
+            resDiv.innerHTML = "";
+            
+            if(!data.results || data.results.length === 0) {
+                resDiv.innerHTML = "<div style='color:red; padding:5px;'>❌ لم يتم العثور عليه في الرومات الصوتية</div>";
+                return;
+            }
+
+            data.results.forEach(m => {
+                const div = document.createElement("div");
+                div.className = "search-res";
+                div.innerHTML = `<div><span style="color:#d4af37">${m.rank_name}</span></div><div style="font-size:0.9rem">${m.nickname}</div>`;
+                div.onclick = () => addMember(m);
+                resDiv.appendChild(div);
+            });
+        } catch(e) { resDiv.innerHTML = "<div style='color:red'>خطأ في الاتصال</div>"; }
+    }
+
+    // إضافة عضو
+    function addMember(m) {
+        // فحص التكرار
+        if(members.find(x => x.discord_id === m.discord_id)) {
+            alert("⚠️ تمت إضافته مسبقاً!");
+            return;
+        }
+        
+        members.push(m);
+        
+        // الترتيب: حسب الرتبة (order) ثم الاسم
+        members.sort((a, b) => {
+            if (a.rank_order !== b.rank_order) return a.rank_order - b.rank_order;
+            return a.nickname.localeCompare(b.nickname);
+        });
+
+        document.getElementById("searchResults").innerHTML = "";
+        document.getElementById("searchInput").value = "";
+        renderList();
+        draw();
+    }
+
+    function renderList() {
+        const list = document.getElementById("pList");
+        list.innerHTML = "";
+        if(members.length === 0) {
+            list.innerHTML = "<div style='text-align:center; color:#555; font-size:0.8rem; padding:10px;'>القائمة فارغة</div>";
+            return;
+        }
+        members.forEach((m, idx) => {
+            list.innerHTML += `
+                <div class="p-item">
+                    <div><span class="p-rank">${m.rank_name}</span> ${m.nickname}</div>
+                    <span style="color:#e74c3c; cursor:pointer; font-weight:bold;" onclick="remMember(${idx})">×</span>
+                </div>
+            `;
+        });
+    }
+
+    function remMember(idx) {
+        members.splice(idx, 1);
+        renderList();
+        draw();
+    }
+
+    // ================= المنطق =================
+    function toggleManualLoc() {
+        const val = document.getElementById("locationSelect").value;
+        const manual = document.getElementById("manualLocation");
+        if(val === "other") {
+            manual.classList.remove("hidden");
+        } else {
+            manual.classList.add("hidden");
+        }
+        draw();
+    }
+
+    function updateUI() {
+        const type = document.getElementById("eventType").value;
+        document.getElementById("locGroup").style.display = (type === "توزيع مهام") ? "none" : "flex";
+        
+        const suppGroup = document.getElementById("supportGroup");
+        if(type === "مساندة") suppGroup.classList.remove("hidden");
+        else suppGroup.classList.add("hidden");
+        
+        draw();
+    }
+
+    // ================= الرسم =================
+    const ctx = document.getElementById("cvs").getContext("2d");
+    const logo = new Image(); logo.src = "logo.png"; logo.onload = draw;
+    const fancy = new Image(); fancy.src = "fancy_rp_logo.png"; fancy.onload = draw;
+
+    function draw() {
+        const w = 2400, h = 3000;
+        ctx.fillStyle = "#fcfbf4"; ctx.fillRect(0,0,w,h);
+        
+        // إطار
+        ctx.lineWidth = 20; ctx.strokeStyle = "#d4af37"; ctx.strokeRect(30,30,w-60,h-60);
+        ctx.lineWidth = 5; ctx.strokeStyle = "#111"; ctx.strokeRect(60,60,w-120,h-120);
+        
+        // شعارات
+        if(logo.complete) {
+             ctx.save(); ctx.globalAlpha = 0.05; 
+             ctx.drawImage(logo, w/2-500, h/2-500, 1000, 1000); 
+             ctx.restore();
+             ctx.drawImage(logo, 100, 100, 250, 250);
+        }
+        if(fancy.complete) {
+            ctx.drawImage(fancy, w-350, 100, 250, 250);
+        }
+        
+        ctx.fillStyle = "#111"; ctx.textAlign = "center";
+        ctx.font = "bold 90px 'Cairo'"; ctx.fillText("كتيبة القوات الخاصة", w/2, 230);
+        ctx.font = "bold 50px 'Courier Prime'"; ctx.fillStyle = "#d4af37"; ctx.fillText("Special Forces Battalion", w/2, 300);
+        
+        // البيانات
+        const type = document.getElementById("eventType").value;
+        const selLoc = document.getElementById("locationSelect").value;
+        const manLoc = document.getElementById("manualLocation").value;
+        const finalLoc = (selLoc === "other") ? manLoc : selLoc;
+        const support = document.getElementById("supportEntity").value;
+        const desc = document.getElementById("desc").value;
+        
+        // نص الحدث
+        let eventText = type;
+        if(type === "بلاغ") eventText += ` : ${finalLoc}`;
+        if(type === "مساندة") eventText += ` : ${support}`;
+
+        ctx.fillStyle = "#111"; ctx.font = "bold 60px 'Cairo'"; ctx.textAlign = "right";
+        ctx.fillText("نوع الحدث:", w-150, 600);
+        ctx.fillStyle = "#2980b9"; ctx.textAlign = "left";
+        ctx.fillText(eventText, 150, 600);
+        
+        if(type === "مساندة" && finalLoc) {
+            ctx.fillStyle = "#555"; ctx.font = "bold 45px 'Cairo'";
+            ctx.fillText(`الموقع: ${finalLoc}`, 150, 670);
+        }
+
+        // قائمة الضباط
+        ctx.fillStyle = "#d4af37"; ctx.textAlign = "right"; ctx.font = "bold 60px 'Cairo'";
+        ctx.fillText("القادة والضباط:", w-150, 800);
+        
+        let y = 900;
+        ctx.textAlign = "left";
+        
+        let officersCount = 0;
+        members.forEach(m => {
+            // الضباط هم من لديهم Order أقل من 12 (رئيس رقباء هو 12 وهو فرد)
+            if (m.rank_order < 12) { 
+                ctx.fillStyle = "#000"; ctx.font = "bold 45px 'Cairo'";
+                ctx.fillText(`⭐ ${m.rank_name} | ${m.nickname}`, 150, y);
+                y += 65;
+                officersCount++;
+            }
+        });
+
+        if (officersCount === 0) { 
+            ctx.fillStyle = "#777"; ctx.font = "bold 45px 'Cairo'";
+            ctx.fillText("لا يوجد ضباط مسجلين", 150, y); 
+        }
+
+        // الصورة
+        let imgY = Math.max(y + 100, 1500);
+        
+        if (desc) {
+             ctx.textAlign = "center"; ctx.fillStyle = "#d4af37"; ctx.font = "bold 60px 'Cairo'";
+             ctx.fillText(desc, w/2, imgY - 80);
+        }
+        
+        ctx.strokeStyle = "#444"; ctx.lineWidth = 4; ctx.strokeRect((w-2000)/2, imgY, 2000, 1125);
+        
+        if (evidenceImg.src) {
+            const iW = 2000, iH = 1125;
+            ctx.drawImage(evidenceImg, (w-iW)/2, imgY, iW, iH);
+        } else {
+            ctx.fillStyle = "#ccc"; ctx.textAlign = "center"; ctx.font = "40px 'Cairo'";
+            ctx.fillText("مكان الصورة", w/2, imgY + iH/2);
+        }
+        
+        // Footer
+        ctx.fillStyle = "#333"; ctx.font = "30px 'Cairo'"; ctx.textAlign = "center";
+        ctx.fillText("وثيقة رسمية - يحظر استخدامها في غير الأماكن المصرح لها", w/2, h-40);
+    }
+
+    // ================= نسخ القالب =================
+    function copyDiscord() {
+        const type = document.getElementById("eventType").value;
+        const selLoc = document.getElementById("locationSelect").value;
+        const manLoc = document.getElementById("manualLocation").value;
+        const finalLoc = (selLoc === "other") ? manLoc : selLoc;
+        const support = document.getElementById("supportEntity").value || "غير محدد";
+        const desc = document.getElementById("desc").value;
+
+        // مصفوفات لتجميع المنشنات
+        let mentions = {};
+        let individuals = [];
+
+        members.forEach(m => {
+            if (m.rank_order < 12) {
+                // ضابط
+                if (!mentions[m.rank_id]) mentions[m.rank_id] = [];
+                mentions[m.rank_id].push(`<@${m.discord_id}>`);
+            } else {
+                // فرد (رئيس رقباء وما دون)
+                individuals.push(`<@${m.discord_id}>`);
+            }
+        });
+
+        const getLine = (roleId) => {
+            if (mentions[roleId]) return "\n" + mentions[roleId].join("\n") + "\n";
+            return "\n";
+        };
+
+        // بناء نص التقرير
+        let reportText = type;
+        if(type === "بلاغ") reportText = `تمت سرقة ( ${finalLoc} ) ولقد تم توجيه العساكر على الفور للموقع`;
+        if(type === "مساندة") reportText = `تم مساندة (${support}) في (${finalLoc}) ولقد تم توجيه العساكر على الفور`;
+        if(type === "توزيع مهام") reportText = "توزيع مهام";
+
+        const text = `\`\`\`diff
+-[                 『 ⭐⚡ ⚔ -  كتيبة القوات الخاصة | Special Forces Battalion  - ⚔ ⚡⭐ 』                ]-
+\`\`\`
+\`\`\`fix
+- { التقرير عن الحدث } 
+\`\`\`
+\`\`\`
+${reportText}
+${desc ? "ملاحظة: " + desc : ""}
+\`\`\`
+
+\`\`\`yml
+رئاسة الوزراء وقادات القطاع
+\`\`\`
+@:zap::crossed_swords:〡قائد كـتـيـبـة القـوات الخاصة ${getLine("1280836273954619453")}
+@:zap::crossed_swords:〡نائب قائد كـتـيـبـة القـوات الخاصة ${getLine("1280836182854598687")}
+@:zap::crossed_swords:〡مســتشار وزاري ${getLine("1327408641414004906")}
+
+\`\`\`yml
+الضباط                                    
+\`\`\`  
+@:man_pilot_tone2::crown: :crossed_swords:〡لـــــــواء ${getLine("1271540720041197672")}
+@:man_pilot_tone2::star::star::star::crown:〡عــــمـــــيد ${getLine("1271540720880058411")}
+@:man_pilot_tone2::star::star::crown:〡عقـــــيـــــد ${getLine("1271540722528551054")}
+@:man_pilot_tone2::star::crown:〡مقــــــــدم ${getLine("1263721082351910934")}
+@:man_pilot_tone2::crown:〡رائــــــــد ${getLine("1271540725326024765")}
+@:man_pilot_tone2::star::star::star:〡نقـــــيـــــب ${getLine("1271540726978576454")}
+@:man_pilot_tone2::star::star:〡مـــلازم  أول ${getLine("1271540728924864602")}
+@:man_pilot_tone2::star:〡مـــلازم ${getLine("1263721087334617089")}
+
+\`\`\`yml
+الأفراد 
+\`\`\` 
+${individuals.join("\n") || "لا يوجد"}
+
+||@:zap::crossed_swords:〡كـتـيـبـة القـوات الخاصة ||`;
+
+        navigator.clipboard.writeText(text).then(()=>alert("✅ تم نسخ القالب!"));
+    }
+
+    // التعامل مع الصورة
+    function handleFile(file) {
+        if(file) {
+            evidenceImg.src = URL.createObjectURL(file);
+        }
+    }
+    
+    // Paste Event
+    window.addEventListener('paste', e => {
+        if(e.clipboardData.files.length > 0) {
+            handleFile(e.clipboardData.files[0]);
+        }
+    });
+
+    // رسم مبدئي
+    draw();
+    
+    function downloadImg() {
+        const link = document.createElement('a');
+        link.download = `Ops_Report.png`;
+        link.href = document.getElementById("cvs").toDataURL();
+        link.click();
+    }
+</script>
+</body>
+</html>
